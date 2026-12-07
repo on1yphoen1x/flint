@@ -57,6 +57,6 @@ jobs:
             --notes "Download Flint-Windows.exe and open it. If Windows shows 'Windows protected your PC', click More info, then Run anyway." \
             --target "${{ github.sha }}" --latest=false
           gh release list --limit 100 --json tagName --jq '.[].tagName' \
-            | grep '^win-build-' \
-            | grep -v "^win-build-${{ github.run_number }}$" \
+            | { grep '^win-build-' || true; } \
+            | { grep -v "^win-build-${{ github.run_number }}$" || true; } \
             | xargs -r -I{} gh release delete {} --yes --cleanup-tag
