@@ -3,7 +3,13 @@ name: Build
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "windows/**"
+      - ".github/workflows/windows.yml"
   pull_request:
+    paths-ignore:
+      - "windows/**"
+      - ".github/workflows/windows.yml"
   workflow_dispatch:
 
 permissions:
@@ -74,5 +80,6 @@ jobs:
             --notes "Download Flint.zip, unzip it, drag Flint into Applications and open it." \
             --target "${{ github.sha }}" --latest
           gh release list --limit 100 --json tagName --jq '.[].tagName' \
+            | grep '^build-' \
             | grep -v "^build-${{ github.run_number }}$" \
             | xargs -I{} gh release delete {} --yes --cleanup-tag

@@ -1,0 +1,62 @@
+name: Windows build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "windows/**"
+      - ".github/workflows/windows.yml"
+  pull_request:
+    paths:
+      - "windows/**"
+      - ".github/workflows/windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Publish
+        working-directory: windows
+        run: >
+          dotnet publish Flint.csproj -c Release -r win-x64
+          --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true
+          -p:Version=1.0.${{ github.run_number }}
+          -o publish
+
+      - name: Package
+        shell: pwsh
+        run: Copy-Item windows/publish/Flint.exe Flint-Windows.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Flint-Windows
+          path: Flint-Windows.exe
+
+      - name: Publish release
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "win-build-${{ github.run_number }}" Flint-Windows.exe \
+            --title "Flint for Windows build ${{ github.run_number }}" \
+            --notes "Download Flint-Windows.exe and open it. If Windows shows 'Windows protected your PC', click More info, then Run anyway." \
+            --target "${{ github.sha }}" --latest=false
+          gh release list --limit 100 --json tagName --jq '.[].tagName' \
+            | grep '^win-build-' \
+            | grep -v "^win-build-${{ github.run_number }}$" \
+            | xargs -r -I{} gh release delete {} --yes --cleanup-tag
