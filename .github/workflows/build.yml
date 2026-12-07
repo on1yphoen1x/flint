@@ -71,7 +71,7 @@ jobs:
         run: |
           gh release create "build-${{ github.run_number }}" Flint.zip Ember.zip \
             --title "Flint build ${{ github.run_number }}" \
-            --notes "Download Flint.zip, unzip it, drag Flint into Applications and open it." \
+            --notes-file .github/release-notes.md \
             --target "${{ github.sha }}" --latest
           gh release list --limit 100 --json tagName --jq '.[].tagName' \
             | grep -v "^build-${{ github.run_number }}$" \
