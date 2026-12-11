@@ -68,9 +68,16 @@ private struct SoundRow: View {
 
             Slider(
                 value: Binding(get: { Double(setting.volume) }, set: { router.setVolume(Float($0), for: app) }),
-                in: 0...1
+                in: 0...Double(AudioRouter.maxVolume)
             )
             .controlSize(.mini)
+            .tint(setting.volume > 1 ? Color.orange : nil)
+            .help("Past the middle boosts the app above its own volume")
+
+            Text("\(Int((setting.volume * 100).rounded()))%")
+                .font(.system(size: 10, weight: .medium).monospacedDigit())
+                .foregroundStyle(setting.volume > 1 ? AnyShapeStyle(.orange) : AnyShapeStyle(.ink.opacity(0.6)))
+                .frame(width: 34, alignment: .trailing)
 
             Menu {
                 Button {
