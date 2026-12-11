@@ -28,7 +28,7 @@ final class AudioRouter: ObservableObject {
         var volume: Float = 1
         var deviceUID: String?
 
-        var isDefault: Bool { volume >= 0.999 && deviceUID == nil }
+        var isDefault: Bool { abs(volume - 1) < 0.001 && deviceUID == nil }
     }
 
     @Published private(set) var apps: [AudioApp] = []
@@ -51,9 +51,13 @@ final class AudioRouter: ObservableObject {
         settings[app.id] ?? Setting()
     }
 
+    /// Volumes above 1 boost quiet apps, up to twice their own level.
+    static let maxVolume: Float = 2
+
     func setVolume(_ volume: Float, for app: AudioApp) {
         var setting = setting(for: app)
-        setting.volume = volume
+        // Snap to 100% so it's easy to go back to the app's own level.
+        setting.volume = abs(volume - 1) < 0.04 ? 1 : min(max(volume, 0), Self.maxVolume)
         update(setting, for: app)
     }
 
@@ -280,6 +284,17 @@ final class ProcessRoute {
         }
     }
 
+    /// Boosted audio would clip past full scale, so peaks above the knee are bent
+    /// smoothly towards 1 instead of being cut off flat.
+    @inline(__always)
+    private nonisolated static func softLimit(_ value: Float) -> Float {
+        let knee: Float = 0.8
+        let magnitude = abs(value)
+        guard magnitude > knee else { return value }
+        let limited = knee + (1 - knee) * tanh((magnitude - knee) / (1 - knee))
+        return value < 0 ? -limited : limited
+    }
+
     /// Runs on Core Audio's real-time thread: no allocation, no locks.
     private nonisolated static func copy(
         _ input: UnsafePointer<AudioBufferList>,
@@ -301,8 +316,14 @@ final class ProcessRoute {
             let samples = bytes / MemoryLayout<Float>.size
             let from = source.assumingMemoryBound(to: Float.self)
             let to = target.assumingMemoryBound(to: Float.self)
-            for sample in 0..<samples {
-                to[sample] = from[sample] * gain
+            if gain <= 1 {
+                for sample in 0..<samples {
+                    to[sample] = from[sample] * gain
+                }
+            } else {
+                for sample in 0..<samples {
+                    to[sample] = softLimit(from[sample] * gain)
+                }
             }
             if bytes < targetBytes {
                 memset(target + bytes, 0, targetBytes - bytes)
