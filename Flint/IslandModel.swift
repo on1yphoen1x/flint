@@ -1,14 +1,15 @@
+import Combine
 import SwiftUI
 
 @MainActor
 final class IslandModel: ObservableObject {
     enum Tab: Hashable {
-        case media, shelf, sound, devices, recording
+        case media, shelf, sound, devices, timer, recording
     }
 
     static let compactWing: CGFloat = 38
     static let recordingWing: CGFloat = 66
-    static let expandedWidth: CGFloat = 520
+    static let expandedWidth: CGFloat = 600
     static let expandedContentHeight: CGFloat = 124
 
     @Published var notchSize = CGSize(width: 0, height: 24)
@@ -28,6 +29,8 @@ final class IslandModel: ObservableObject {
     let weather: Weather
     let batteries = Devices()
     let audio = AudioRouter()
+    let countdown = Countdown()
+    private var countdownObserver: AnyCancellable?
 
     init(nowPlaying: NowPlaying, ember: EmberLink, shelf: Shelf, lyrics: Lyrics, devices: DeviceWatcher, weather: Weather) {
         self.nowPlaying = nowPlaying
@@ -36,6 +39,9 @@ final class IslandModel: ObservableObject {
         self.lyrics = lyrics
         self.devices = devices
         self.weather = weather
+        countdownObserver = countdown.objectWillChange.sink { [weak self] _ in
+            MainActor.assumeIsolated { self?.objectWillChange.send() }
+        }
     }
 
     /// Charging and headphone notes briefly take over the closed island.
@@ -66,13 +72,22 @@ final class IslandModel: ObservableObject {
         showsEmber && !showsRecording && !showsClipSaved && ember.isClipping
     }
 
+    /// A running timer sits above clipping and music, since it was started on purpose.
+    var showsTimer: Bool {
+        !showsRecording && !showsClipSaved && countdown.isActive
+    }
+
+    private var usesWideWings: Bool {
+        alert != nil || showsRecording || showsClipSaved || showsTimer || showsClipping
+    }
+
     var showsCompact: Bool {
-        alert != nil || showsRecording || showsClipSaved || showsClipping || (showsMedia && nowPlaying.isPlaying && nowPlaying.track != nil)
+        usesWideWings || (showsMedia && nowPlaying.isPlaying && nowPlaying.track != nil)
     }
 
     var tabs: [Tab] {
-        if showsRecording { return [.recording, .media, .shelf, .sound, .devices] }
-        return ember.isRunning ? [.media, .shelf, .sound, .devices, .recording] : [.media, .shelf, .sound, .devices]
+        if showsRecording { return [.recording, .media, .shelf, .sound, .devices, .timer] }
+        return ember.isRunning ? [.media, .shelf, .sound, .devices, .timer, .recording] : [.media, .shelf, .sound, .devices, .timer]
     }
 
     var topRadius: CGFloat {
@@ -100,7 +115,7 @@ final class IslandModel: ObservableObject {
     }
 
     var compactContentSize: CGSize {
-        let wing = alert != nil || showsRecording || showsClipSaved || showsClipping ? Self.recordingWing : Self.compactWing
+        let wing = usesWideWings ? Self.recordingWing : Self.compactWing
         return CGSize(width: gap + wing * 2, height: notchSize.height)
     }
 

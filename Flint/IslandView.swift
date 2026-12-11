@@ -61,6 +61,7 @@ struct IslandView: View {
         .animation(spring, value: model.showsRecording)
         .animation(spring, value: model.showsClipSaved)
         .animation(spring, value: model.showsClipping)
+        .animation(spring, value: model.showsTimer)
         .animation(spring, value: model.alert?.id)
         .animation(spring, value: model.notchSize)
         .animation(.spring(response: 0.3, dampingFraction: 0.85), value: model.tab)
@@ -106,6 +107,8 @@ struct IslandView: View {
                         DevicesView(devices: model.batteries)
                     case .sound:
                         SoundView(router: model.audio)
+                    case .timer:
+                        TimerPanelView(countdown: model.countdown)
                     case .shelf:
                         ShelfView(shelf: shelf, isTargeted: model.isDropTargeted)
                     }
@@ -143,6 +146,13 @@ struct IslandView: View {
             CompactClipSavedView(gap: model.gap, height: model.notchSize.height)
                 .frame(width: model.compactContentSize.width)
                 .transition(shrink)
+        } else if model.showsTimer {
+            CompactTimerView(countdown: model.countdown, gap: model.gap, height: model.notchSize.height)
+                .frame(width: model.compactContentSize.width)
+                .transition(shrink)
+                .onTapGesture {
+                    withAnimation(spring) { model.setExpanded(true, for: .timer) }
+                }
         } else if model.showsClipping {
             CompactClippingView(ember: ember, gap: model.gap, height: model.notchSize.height)
                 .frame(width: model.compactContentSize.width)
@@ -168,7 +178,7 @@ struct IslandHeader: View {
     @ObservedObject var weather: Weather
 
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 1) {
             ForEach(model.tabs, id: \.self) { tab in
                 Button {
                     model.tab = tab
@@ -176,7 +186,7 @@ struct IslandHeader: View {
                     Image(systemName: symbol(for: tab))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(model.tab == tab ? .white : .white.opacity(0.45))
-                        .frame(width: 26, height: 22)
+                        .frame(width: 24, height: 22)
                         .background(.white.opacity(model.tab == tab ? 0.16 : 0), in: Capsule())
                         .contentShape(Capsule())
                 }
@@ -218,6 +228,7 @@ struct IslandHeader: View {
         case .shelf: "tray.full"
         case .devices: "battery.75percent"
         case .sound: "speaker.wave.2"
+        case .timer: "timer"
         case .recording: "record.circle"
         }
     }
@@ -228,6 +239,7 @@ struct IslandHeader: View {
         case .shelf: "Shelf"
         case .devices: "Devices"
         case .sound: "Sound"
+        case .timer: "Timer"
         case .recording: "Ember"
         }
     }

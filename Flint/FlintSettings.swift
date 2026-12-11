@@ -17,6 +17,7 @@ enum SettingsKey {
     static let showsIslandLyrics = "showsIslandLyrics"
     static let lyricsEnabled = "lyricsEnabled"
     static let showsMiniPlayer = "showsMiniPlayer"
+    static let timerLength = "timerLength"
 }
 
 enum SourcePreference: String, CaseIterable, Identifiable {
